@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sihir Partikel Cantik Fixed</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #1a001a; font-family: 'Segoe UI', sans-serif; }
+        #info { 
+            position: absolute; top: 20px; left: 20px; color: #ffcccc; 
+            background: rgba(50,0,50,0.8); padding: 15px; border-radius: 12px;
+            z-index: 10; border: 1px solid #ff4d94; pointer-events: none;
+        }
+        b { color: #fff; text-shadow: 0 0 8px #ff4d94; }
+        #upload-container {
+            position: absolute; bottom: 30px; left: 20px; z-index: 20;
+            background: rgba(0,0,0,0.8); padding: 12px; border-radius: 10px;
+            border: 1px solid #ff4d94; color: #ffcccc;
+        }
+        .input_video { 
+            position: fixed; top: 10px; right: 10px; width: 140px; 
+            transform: scaleX(-1); border-radius: 8px; opacity: 0.3; border: 1px solid #ff4d94; 
+        }
+    </style>
+</head>
+<body>
+
+    <div id="info">
+        <b>KHUSUS KA TEZA TERCINTA ❤️✨</b><br>
+        ☝️ 1 Jari: <b>KIW KIW</b><br>
+        ✌️ 2 Jari: <b>SAMA GAA?</b><br>
+        🤟 3 Jari: <b>YAKIN?</b><br>
+        🖖 4 Jari: <b>UPLOAD FOTOMU DI BAWAH</b><br>
+        🖐️ 5 Jari: <b>MKASIH YA</b><br>
+        <hr>
+        <small id="gesture-text">Gerakkan jari di depan kamera...</small>
+    </div>
+
+    <div id="upload-container">
+        <label><b>Pilih Foto:</b></label><br>
+        <input type="file" id="imageInput" accept="image/*">
+    </div>
+    
+    <video class="input_video" playsinline></video>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+    <script>
+        const videoElement = document.querySelector('.input_video');
+        const gestureDisplay = document.getElementById('gesture-text');
+        const imageInput = document.getElementById('imageInput');
+        
+        let currentShape = 'stars'; 
+        const particleCount = 30000; 
+        const shapes = { stars: [], heart: [], halo: [], ilu: [], thanks: [], image: [], imageColors: [] };
+        const starOrigins = new Float32Array(particleCount * 3);
+        const starVelocities = new Float32Array(particleCount);
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        const geometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(particleCount * 3);
+        const colors = new Float32Array(particleCount * 3);
+
+        const aestheticColors = [new THREE.Color(0xff69b4), new THREE.Color(0xda70d6), new THREE.Color(0x87cefa)];
+
+        for (let i = 0; i < particleCount; i++) {
+            positions[i*3] = (Math.random()-0.5)*50;
+            positions[i*3+1] = (Math.random()-0.5)*50;
+            positions[i*3+2] = -(Math.random()*50);
+            
+            const col = aestheticColors[Math.floor(Math.random()*aestheticColors.length)];
+            colors[i*3] = col.r; colors[i*3+1] = col.g; colors[i*3+2] = col.b;
+
+            starOrigins[i*3] = positions[i*3]; 
+            starOrigins[i*3+1] = positions[i*3+1]; 
+            starOrigins[i*3+2] = positions[i*3+2];
+            starVelocities[i] = Math.random() * 0.2 + 0.05;
+        }
+
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+        const material = new THREE.PointsMaterial({ size: 0.09, vertexColors: true, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending });
+        const particleSystem = new THREE.Points(geometry, material);
+        scene.add(particleSystem);
+        camera.position.z = 25;
+
+        // FUNGSI TEKS YANG LEBIH STABIL
+        function getTeksData(teks, fontSize) {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 1000; canvas.height = 200;
+            ctx.fillStyle = 'white';
+            ctx.font = `bold ${fontSize}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.fillText(teks, 500, 110);
+            
+            const imgData = ctx.getImageData(0, 0, 1000, 200).data;
+            const pts = [];
+            for (let y = 0; y < 200; y += 3) {
+                for (let x = 0; x < 1000; x += 3) {
+                    if (imgData[(y * 1000 + x) * 4 + 3] > 128) {
+                        pts.push({x: (x - 500) * 0.06, y: -(y - 100) * 0.06});
+                    }
+                }
+            }
+            return pts;
+        }
+
+        function setupShapes() {
+            const data1 = getTeksData("HAI CANTIK", 110);
+            const data2 = getTeksData("I LOVE YOU", 100);
+            const data5 = getTeksData("TETAP SEMANGAT YA", 80);
+
+            for (let i = 0; i < particleCount; i++) {
+                shapes.stars.push(starOrigins[i*3], starOrigins[i*3+1], starOrigins[i*3+2]);
+                
+                const t = (i / particleCount) * Math.PI * 2;
+                shapes.heart.push((16*Math.pow(Math.sin(t),3))/3.5, (13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/3.5, 0);
+
+                const p1 = data1[i % data1.length]; shapes.halo.push(p1.x, p1.y, (Math.random()-0.5));
+                const p2 = data2[i % data2.length]; shapes.ilu.push(p2.x, p2.y, (Math.random()-0.5));
+                const p5 = data5[i % data5.length]; shapes.thanks.push(p5.x, p5.y, (Math.random()-0.5));
+                
+                shapes.image.push(0,0,0);
+                shapes.imageColors.push(1,1,1);
+            }
+        }
+        setupShapes();
+
+        // Handler Foto
+        imageInput.addEventListener('change', (e) => {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    const res = 150; const h = (img.height/img.width)*res;
+                    canvas.width = res; canvas.height = h;
+                    ctx.drawImage(img, 0, 0, res, h);
+                    const data = ctx.getImageData(0, 0, res, h).data;
+                    const pts = []; const cls = [];
+                    for(let y=0; y<h; y++) {
+                        for(let x=0; x<res; x++) {
+                            const idx = (y*res+x)*4;
+                            if(data[idx+3]>128) {
+                                pts.push({x: (-(x-res/2)*0.15), y: (-(y-h/2)*0.15)});
+                                cls.push({r: data[idx]/255, g: data[idx+1]/255, b: data[idx+2]/255});
+                            }
+                        }
+                    }
+                    for(let i=0; i<particleCount; i++) {
+                        const p = pts[i%pts.length]; const c = cls[i%cls.length];
+                        shapes.image[i*3]=p.x; shapes.image[i*3+1]=p.y; shapes.image[i*3+2]=0;
+                        shapes.imageColors[i*3]=c.r; shapes.imageColors[i*3+1]=c.g; shapes.imageColors[i*3+2]=c.b;
+                    }
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(e.target.files[0]);
+        });
+
+        const hands = new Hands({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });
+        hands.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.6 });
+
+        hands.onResults((res) => {
+            const colAttr = geometry.attributes.color;
+            if (res.multiHandLandmarks && res.multiHandLandmarks.length > 0) {
+                const lm = res.multiHandLandmarks[0];
+                let f = 0; if(lm[8].y < lm[6].y) f++; if(lm[12].y < lm[10].y) f++; if(lm[16].y < lm[14].y) f++; if(lm[20].y < lm[18].y) f++;
+                const isRight = res.multiHandedness[0].label === 'Right';
+                if (isRight ? lm[4].x < lm[3].x : lm[4].x > lm[3].x) f++;
+
+                if(f===1) currentShape = 'halo';
+                else if(f===2) currentShape = 'ilu';
+                else if(f===3) currentShape = 'heart';
+                else if(f===4) currentShape = 'image';
+                else if(f===5) currentShape = 'thanks';
+                else currentShape = 'stars';
+
+                if(currentShape === 'image') {
+                    colAttr.array.set(shapes.imageColors);
+                } else if(currentShape === 'heart') {
+                    for(let i=0; i<particleCount; i++) { colAttr.array[i*3]=1; colAttr.array[i*3+1]=0.2; colAttr.array[i*3+2]=0.5; }
+                } else {
+                    for(let i=0; i<particleCount*3; i++) colAttr.array[i] += (colors[i]-colAttr.array[i])*0.1;
+                }
+                
+                const tx = (lm[8].x - 0.5) * -30; const ty = (lm[8].y - 0.5) * -20;
+                particleSystem.position.x += (tx - particleSystem.position.x) * 0.1;
+                particleSystem.position.y += (ty - particleSystem.position.y) * 0.1;
+            } else { currentShape = 'stars'; }
+            colAttr.needsUpdate = true;
+        });
+
+        new Camera(videoElement, { onFrame: async () => { await hands.send({ image: videoElement }); }, width: 480, height: 360 }).start();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const posAttr = geometry.attributes.position;
+            const target = shapes[currentShape];
+
+            for (let i = 0; i < particleCount; i++) {
+                const idx = i * 3;
+                if (currentShape === 'stars') {
+                    posAttr.array[idx+2] += starVelocities[i];
+                    if (posAttr.array[idx+2] > 20) {
+                        posAttr.array[idx] = starOrigins[idx];
+                        posAttr.array[idx+1] = starOrigins[idx+1];
+                        posAttr.array[idx+2] = starOrigins[idx+2];
+                    }
+                } else {
+                    posAttr.array[idx] += (target[idx] - posAttr.array[idx]) * 0.15;
+                    posAttr.array[idx+1] += (target[idx+1] - posAttr.array[idx+1]) * 0.15;
+                    posAttr.array[idx+2] += (target[idx+2] - posAttr.array[idx+2]) * 0.15;
+                }
+            }
+            posAttr.needsUpdate = true;
+            renderer.render(scene, camera);
+        }
+        animate();
+    </script>
+</body>
+</html>
